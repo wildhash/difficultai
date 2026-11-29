@@ -1854,3 +1854,43 @@ Next executable step: after merge, place credentials in one private regular
 Rollback: revert the bounded reader, shared integrations, regressions, and this
 record to restore unbounded symlink-following configuration. No credentials or
 runtime state are changed by this repair.
+
+### 2026-11-29: validate owner-session configuration before worker inspection
+
+Baseline: `4243e51601b0fce6858ed993e7b88c3cd8510c64` (merged PR #55).
+Its post-merge Python/worker-image and Pages workflows passed. DifficultAI,
+RepoMan, and make_my_day have no open PR or issue. No checked-in evidence shows
+a new credentialed worker deployment, real owner session, or operational
+acceptance.
+
+Diagnosis: `owner-session` validated its bounded scenario, then inspected Git
+and the Docker worker before loading and validating local LiveKit configuration.
+A missing-configuration fixture therefore invoked the worker gate once and only
+failed later at session creation. The provider was not contacted, but avoidable
+host inspection occurred despite a decisive local blocker.
+
+Alternatives: retain worker-first diagnostics, move configuration validation
+inside the worker gate, or validate local configuration immediately after the
+scenario. The last option is smallest, preserves the existing worker and
+provider gates, and reports the first actionable local blocker.
+
+Decision: load the bounded project `.env`, apply exported-variable precedence,
+and validate the three LiveKit names and URL before Git or Docker inspection.
+Keep the existing validation inside session creation as a defense-in-depth check.
+
+Verification: preserve the missing-configuration reproduction as a regression
+requiring no worker-gate or provider call. Run the focused owner-session tests,
+full Python suite, offline preflight, exact-head CI, and review before merge.
+
+Limitations: fixture ordering does not authenticate credentials, deploy the
+worker, exercise live audio, prove replacement durability, establish owner or
+customer acceptance, payment, or revenue.
+
+Next executable step: after merge, place credentials in one private regular
+`.env` no larger than 64 KiB on the Docker host, update clean main, and run
+`make owner-pilot-deploy`; then create the private owner session and verify its
+retained replacement and acceptance evidence.
+
+Rollback: revert the ordering change, regression, and this record to restore
+worker inspection before configuration failure. No credentials, providers,
+deployment, or production state are changed by this repair.
