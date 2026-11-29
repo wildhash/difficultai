@@ -266,7 +266,8 @@ class TestOwnerSessionCLI(unittest.TestCase):
                 output = io.StringIO()
                 with redirect_stdout(output):
                     code = owner_session.main(
-                        ["--scenario-file", str(path)], root=root, environ={},
+                        ["--scenario-file", str(path)], root=root,
+                        environ=ENVIRONMENT,
                         runner=RecordingDocker(status=""),
                         git_runner=RecordingGit(),
                     )
@@ -362,6 +363,28 @@ class TestOwnerSessionCLI(unittest.TestCase):
         self.assertEqual(configured["LIVEKIT_URL"], "wss://file.livekit.cloud")
         self.assertEqual(configured["LIVEKIT_API_KEY"], "file-key")
         self.assertEqual(configured["LIVEKIT_API_SECRET"], "file-secret")
+
+    def test_invalid_configuration_stops_before_worker_inspection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "scenario.json"
+            path.write_text(json.dumps(SCENARIO), encoding="utf-8")
+            worker_gate = Mock(return_value=REVISION)
+            create = AsyncMock()
+            with patch.object(owner_session, "create_session", new=create):
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    code = owner_session.main(
+                        ["--scenario-file", str(path)], root=root, environ={},
+                        worker_gate=worker_gate,
+                    )
+
+        self.assertEqual(code, 1)
+        worker_gate.assert_not_called()
+        create.assert_not_awaited()
+        failure = json.loads(output.getvalue())
+        self.assertEqual(failure["status"], "failed")
+        self.assertIn("LIVEKIT_URL", failure["error"])
 
     def test_exported_configuration_overrides_project_env(self):
         with tempfile.TemporaryDirectory() as directory:

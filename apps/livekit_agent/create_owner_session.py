@@ -205,12 +205,13 @@ def main(argv=None, *, root=ROOT, environ=None, runner=subprocess.run,
     try:
         scenario = load_scenario(args.scenario_file)
         process_environment = os.environ if environ is None else environ
+        configured = load_configuration(Path(root), process_environment)
+        issues = configuration_issues(configured)
+        if issues:
+            raise ValueError("Missing or invalid: " + ", ".join(issues))
         worker_gate(
             root=Path(root), environ=process_environment,
             runner=runner, git_runner=git_runner,
-        )
-        configured = load_configuration(
-            Path(root), process_environment
         )
         result = asyncio.run(create_session(
             scenario=scenario,
