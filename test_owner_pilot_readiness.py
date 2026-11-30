@@ -56,7 +56,9 @@ class OwnerPilotReadinessTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
 
     def configure(self, contents=CONFIGURATION):
-        (self.root / ".env").write_text(contents, encoding="utf-8")
+        path = self.root / ".env"
+        path.write_text(contents, encoding="utf-8")
+        path.chmod(0o600)
 
     def test_reports_all_host_blockers_without_starting_or_building(self):
         runner = RecordingRunner(docker=False)

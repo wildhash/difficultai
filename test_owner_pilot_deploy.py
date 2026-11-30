@@ -65,7 +65,9 @@ class OwnerPilotDeployTests(unittest.TestCase):
         self.temporary.cleanup()
 
     def configure(self):
-        (self.root / ".env").write_text(CONFIGURATION, encoding="utf-8")
+        path = self.root / ".env"
+        path.write_text(CONFIGURATION, encoding="utf-8")
+        path.chmod(0o600)
 
     def test_missing_env_stops_before_docker(self):
         runner = RecordingRunner()
@@ -96,11 +98,25 @@ class OwnerPilotDeployTests(unittest.TestCase):
             )
         self.assertEqual(runner.calls, [])
 
+    def test_permissive_env_stops_before_source_and_docker(self):
+        path = self.root / ".env"
+        path.write_text(CONFIGURATION, encoding="utf-8")
+        path.chmod(0o644)
+        runner = RecordingRunner()
+        git = RecordingGit()
+        with self.assertRaisesRegex(DeploymentError, "complete .env"):
+            deploy(
+                root=self.root, runner=runner, git_runner=git, environ={},
+            )
+        self.assertEqual(git.calls, [])
+        self.assertEqual(runner.calls, [])
+
     def test_invalid_configuration_stops_before_source_and_build(self):
         (self.root / ".env").write_text(
             CONFIGURATION.replace("OPENAI_API_KEY=fixture-openai\n", ""),
             encoding="utf-8",
         )
+        (self.root / ".env").chmod(0o600)
         runner = RecordingRunner()
         git = RecordingGit()
         with self.assertRaisesRegex(DeploymentError, "OPENAI_API_KEY") as caught:
