@@ -108,6 +108,7 @@ def read_configuration_file(path):
     try:
         opened = os.fstat(descriptor)
         if (not stat.S_ISREG(opened.st_mode)
+                or opened.st_size > MAX_CONFIGURATION_BYTES
                 or opened.st_mode & EXPOSED_CONFIGURATION_BITS):
             raise ValueError("Configuration file is not a regular file")
         with os.fdopen(descriptor, "rb") as stream:
