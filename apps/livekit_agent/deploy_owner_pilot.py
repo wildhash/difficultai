@@ -19,6 +19,7 @@ COMPOSE = ("docker", "compose", "--file", "compose.owner-pilot.yml")
 REVISION = re.compile(r"[0-9a-f]{40}")
 SOURCE_INSPECTION_TIMEOUT = 30
 MAX_CONFIGURATION_BYTES = 64 * 1024
+EXPOSED_CONFIGURATION_BITS = stat.S_IRWXG | stat.S_IRWXO
 STAGE_TIMEOUTS = {
     "Compose validation": 30,
     "Worker image build": 20 * 60,
@@ -99,12 +100,16 @@ def read_configuration_file(path):
     """Read bounded dotenv data from one regular file without following a symlink."""
     path = Path(path)
     metadata = path.lstat()
-    if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > MAX_CONFIGURATION_BYTES:
+    if (not stat.S_ISREG(metadata.st_mode)
+            or metadata.st_size > MAX_CONFIGURATION_BYTES
+            or metadata.st_mode & EXPOSED_CONFIGURATION_BITS):
         raise ValueError("Configuration file is not a bounded regular file")
     descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     try:
         opened = os.fstat(descriptor)
-        if not stat.S_ISREG(opened.st_mode):
+        if (not stat.S_ISREG(opened.st_mode)
+                or opened.st_size > MAX_CONFIGURATION_BYTES
+                or opened.st_mode & EXPOSED_CONFIGURATION_BITS):
             raise ValueError("Configuration file is not a regular file")
         with os.fdopen(descriptor, "rb") as stream:
             descriptor = None

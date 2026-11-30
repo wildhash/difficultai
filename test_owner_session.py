@@ -331,12 +331,14 @@ class TestOwnerSessionCLI(unittest.TestCase):
             root = Path(directory)
             path = root / "scenario.json"
             path.write_text(json.dumps(SCENARIO), encoding="utf-8")
-            (root / ".env").write_text(
+            configuration = root / ".env"
+            configuration.write_text(
                 "LIVEKIT_URL=wss://file.livekit.cloud\n"
                 "LIVEKIT_API_KEY=file-key\n"
                 "LIVEKIT_API_SECRET=file-secret\n",
                 encoding="utf-8",
             )
+            configuration.chmod(0o600)
             created = {
                 "schema_version": 1,
                 "livekit_url": "wss://file.livekit.cloud",
@@ -389,10 +391,12 @@ class TestOwnerSessionCLI(unittest.TestCase):
     def test_exported_configuration_overrides_project_env(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / ".env").write_text(
+            configuration = root / ".env"
+            configuration.write_text(
                 "LIVEKIT_URL=wss://file.livekit.cloud\nLIVEKIT_API_KEY=file-key\n",
                 encoding="utf-8",
             )
+            configuration.chmod(0o600)
             configured = owner_session.load_configuration(
                 root,
                 {
@@ -419,6 +423,19 @@ class TestOwnerSessionCLI(unittest.TestCase):
             path.write_bytes(b"#" * (64 * 1024 + 1))
             with self.assertRaisesRegex(ValueError, "could not be read"):
                 owner_session.load_configuration(root, {})
+
+    def test_configuration_rejects_group_or_world_access(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / ".env"
+            path.write_text(
+                "LIVEKIT_URL=wss://fixture.livekit.cloud\n", encoding="utf-8"
+            )
+            for mode in (0o640, 0o604):
+                with self.subTest(mode=oct(mode)):
+                    path.chmod(mode)
+                    with self.assertRaisesRegex(ValueError, "could not be read"):
+                        owner_session.load_configuration(root, {})
 
     def test_provider_failure_does_not_print_credentials_or_provider_detail(self):
         with tempfile.TemporaryDirectory() as directory:

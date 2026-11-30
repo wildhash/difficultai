@@ -1894,3 +1894,46 @@ retained replacement and acceptance evidence.
 Rollback: revert the ordering change, regression, and this record to restore
 worker inspection before configuration failure. No credentials, providers,
 deployment, or production state are changed by this repair.
+
+### 2026-11-30: require owner-only credential-file permissions
+
+Baseline: `5e07d0998b9154499db380569d81e5bb40e845e0` (merged PR #56).
+Its post-merge Python/worker-image and Pages workflows passed. DifficultAI,
+RepoMan, and make_my_day have no open PR or issue. No checked-in evidence shows
+a new credentialed worker deployment, real owner session, or operational
+acceptance.
+
+Diagnosis: the bounded regular-file reader accepted a credential-bearing `.env`
+with POSIX mode `0644`. A direct readiness reproduction returned no issues, so
+provider keys could remain readable by other users on a shared deployment host.
+
+Alternatives: document `chmod 600` without enforcement, accept group-readable
+secret-manager layouts, or require the local owner-pilot credential file to have
+no group or world permissions. The owner pilot already requires owner-only
+scorecard storage, and a dedicated project `.env` has no documented shared-user
+requirement.
+
+Decision: reject any project `.env` whose opened file grants group or world
+permissions. Check both path metadata and the opened descriptor. Exported
+environment variables remain supported, and no mode, path, or value is printed
+in operator errors.
+
+Verification: preserve the `0644` readiness reproduction as a deployment
+regression that must stop before Git or Docker. Add owner-session regressions for
+group-readable and world-readable files, update valid fixtures to `0600`, then
+run focused tests, the full Python suite, offline preflight, exact-head CI, and
+review before merge.
+
+Limitations: POSIX mode checks do not inspect ACLs, authenticate credentials, or
+attest independent host custody. This does not deploy the worker, exercise live
+audio, prove replacement durability, establish owner or customer acceptance,
+payment, or revenue.
+
+Next executable step: after merge, place credentials in a regular `.env` no
+larger than 64 KiB, run `chmod 600 .env`, update clean main on the Docker host,
+and run `make owner-pilot-deploy`; then complete the retained owner-session,
+replacement, and acceptance chain.
+
+Rollback: revert the permission gate, fixture modes, regressions, and this
+record to restore acceptance of group/world-readable configuration. No file
+permissions or runtime state are modified automatically by this repair.
