@@ -1937,3 +1937,45 @@ replacement, and acceptance chain.
 Rollback: revert the permission gate, fixture modes, regressions, and this
 record to restore acceptance of group/world-readable configuration. No file
 permissions or runtime state are modified automatically by this repair.
+
+### 2026-12-01: require owner-only owner-session scenarios
+
+Baseline: `24e78f60b0fac203f09624605cd848193db73d79` (merged PR #57).
+Its post-merge Python/worker-image and Pages workflows passed. DifficultAI,
+RepoMan, and make_my_day have no open PR or issue. No checked-in evidence shows
+a new credentialed worker deployment, real owner session, or operational
+acceptance.
+
+Diagnosis: the owner-session loader accepted a scenario JSON file with POSIX
+mode `0644`, then serialized its company, role, stakes, and user goal into
+LiveKit room metadata. A direct fixture confirmed the exposed file was accepted,
+despite the runbook describing this input as private.
+
+Alternatives: treat scenarios as non-sensitive, document `chmod 600` without
+enforcement, or require owner-only access before reading and publishing scenario
+metadata. Owner scenarios may contain confidential rehearsal context, so the
+last option matches the credential and scorecard custody policy.
+
+Decision: extend the bounded regular-JSON reader with an opt-in owner-only gate
+and enable it only for owner-session scenarios. Check type, size, and group/world
+permission bits against both path metadata and the opened descriptor. Existing
+retained-evidence readers keep their current permission behavior.
+
+Verification: preserve the `0644` acceptance reproduction as regressions for
+group-readable and world-readable scenarios that must stop before worker or
+provider activity. Update valid scenario fixtures to `0600`, then run focused
+owner-session tests, the full Python suite, offline preflight, exact-head CI,
+and review before merge.
+
+Limitations: POSIX mode checks do not inspect ACLs or independently attest host
+custody. This does not deploy the worker, exercise live audio, prove replacement
+durability, establish owner or customer acceptance, payment, or revenue.
+
+Next executable step: after merge, update clean main on the credentialed Docker
+host, keep `.env` and the private scenario at `0600`, run
+`make owner-pilot-deploy`, then `make owner-session SCENARIO=<path>` and complete
+the retained replacement and acceptance chain.
+
+Rollback: revert the optional private-JSON gate, scenario call, fixture modes,
+regression, and this record to restore acceptance of group/world-readable owner
+scenarios. No file permissions or runtime state are modified automatically.

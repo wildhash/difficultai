@@ -205,6 +205,7 @@ class TestOwnerSession(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "scenario.json"
             path.write_text("[]", encoding="utf-8")
+            path.chmod(0o600)
             with self.assertRaisesRegex(ValueError, "JSON object"):
                 owner_session.load_scenario(path)
             path.write_text('{"company":"TestCorp"}', encoding="utf-8")
@@ -225,6 +226,7 @@ class TestOwnerSession(unittest.IsolatedAsyncioTestCase):
             linked.write_bytes(
                 b"{}" + b" " * (owner_session.MAX_SCENARIO_BYTES + 1)
             )
+            linked.chmod(0o600)
             with self.assertRaisesRegex(ValueError, "size limit"):
                 owner_session.load_scenario(linked)
 
@@ -261,6 +263,7 @@ class TestOwnerSessionCLI(unittest.TestCase):
             root = Path(directory)
             path = root / "scenario.json"
             path.write_text(json.dumps(SCENARIO), encoding="utf-8")
+            path.chmod(0o600)
             create = AsyncMock()
             with patch.object(owner_session, "create_session", new=create):
                 output = io.StringIO()
@@ -331,6 +334,7 @@ class TestOwnerSessionCLI(unittest.TestCase):
             root = Path(directory)
             path = root / "scenario.json"
             path.write_text(json.dumps(SCENARIO), encoding="utf-8")
+            path.chmod(0o600)
             configuration = root / ".env"
             configuration.write_text(
                 "LIVEKIT_URL=wss://file.livekit.cloud\n"
@@ -371,6 +375,7 @@ class TestOwnerSessionCLI(unittest.TestCase):
             root = Path(directory)
             path = root / "scenario.json"
             path.write_text(json.dumps(SCENARIO), encoding="utf-8")
+            path.chmod(0o600)
             worker_gate = Mock(return_value=REVISION)
             create = AsyncMock()
             with patch.object(owner_session, "create_session", new=create):
@@ -387,6 +392,28 @@ class TestOwnerSessionCLI(unittest.TestCase):
         failure = json.loads(output.getvalue())
         self.assertEqual(failure["status"], "failed")
         self.assertIn("LIVEKIT_URL", failure["error"])
+
+    def test_exposed_scenario_stops_before_worker_inspection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "scenario.json"
+            path.write_text(json.dumps(SCENARIO), encoding="utf-8")
+            for mode in (0o640, 0o604):
+                with self.subTest(mode=oct(mode)):
+                    path.chmod(mode)
+                    worker_gate = Mock(return_value=REVISION)
+                    create = AsyncMock()
+                    with patch.object(owner_session, "create_session", new=create):
+                        output = io.StringIO()
+                        with redirect_stdout(output):
+                            code = owner_session.main(
+                                ["--scenario-file", str(path)], root=root,
+                                environ=ENVIRONMENT, worker_gate=worker_gate,
+                            )
+                    self.assertEqual(code, 1)
+                    worker_gate.assert_not_called()
+                    create.assert_not_awaited()
+                    self.assertIn("owner-only", output.getvalue())
 
     def test_exported_configuration_overrides_project_env(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -441,6 +468,7 @@ class TestOwnerSessionCLI(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "scenario.json"
             path.write_text(json.dumps(SCENARIO), encoding="utf-8")
+            path.chmod(0o600)
             output = io.StringIO()
             with patch.dict("os.environ", ENVIRONMENT, clear=True):
                 with patch.object(

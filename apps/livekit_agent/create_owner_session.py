@@ -109,7 +109,9 @@ def load_configuration(root: Path, environ: dict) -> dict:
 
 
 def load_scenario(path: Path) -> dict:
-    payload = read_bounded_regular_json(path, MAX_SCENARIO_BYTES, "Scenario")
+    payload = read_bounded_regular_json(
+        path, MAX_SCENARIO_BYTES, "Scenario", require_private=True
+    )
     if not isinstance(payload, dict):
         raise ValueError("Scenario must be a JSON object")
     errors = validate_scenario(payload)

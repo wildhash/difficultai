@@ -25,13 +25,16 @@ class RetainedEvidenceError(ValueError):
     """A sanitized retained-evidence file-policy failure."""
 
 
-def read_bounded_regular_json(source: Path, max_bytes: int, label: str):
+def read_bounded_regular_json(source: Path, max_bytes: int, label: str, *,
+                              require_private=False):
     """Read bounded JSON from one regular file without following a final symlink."""
     metadata = source.lstat()
     if not stat.S_ISREG(metadata.st_mode):
         raise RetainedEvidenceError(f"{label} must be a regular file.")
     if metadata.st_size > max_bytes:
         raise RetainedEvidenceError(f"{label} exceeds the retained-evidence size limit.")
+    if require_private and metadata.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+        raise RetainedEvidenceError(f"{label} must be owner-only.")
 
     descriptor = os.open(
         source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
@@ -40,6 +43,10 @@ def read_bounded_regular_json(source: Path, max_bytes: int, label: str):
         opened = os.fstat(descriptor)
         if not stat.S_ISREG(opened.st_mode):
             raise RetainedEvidenceError(f"{label} must be a regular file.")
+        if opened.st_size > max_bytes:
+            raise RetainedEvidenceError(f"{label} exceeds the retained-evidence size limit.")
+        if require_private and opened.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+            raise RetainedEvidenceError(f"{label} must be owner-only.")
         with os.fdopen(descriptor, "rb") as stream:
             descriptor = None
             contents = stream.read(max_bytes + 1)
